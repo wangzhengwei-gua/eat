@@ -1,0 +1,19 @@
+{
+  "name": "what2eat",
+  "version": "1.0.0",
+  "description": "一个炫酷的 3D 随机选餐器 — 今天吃什么？",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "deploy": "npm run build && gh-pages -d dist"
+  },
+  "dependencies": {
+    "three": "^0.161.0"
+  },
+  "devDependencies": {
+    "gh-pages": "^6.1.3",
+    "vite": "^5.1.4"
+  }
+}

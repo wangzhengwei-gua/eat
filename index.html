@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#0a0118" />
+    <meta name="description" content="一个炫酷的 3D 随机选餐器 — 今天吃什么？早餐、午餐、晚餐，让选择困难症不再犯难。" />
+    <title>今天吃什么？ · What2Eat</title>
+  </head>
+  <body>
+    <div id="app">
+      <!-- 3D 画布容器 -->
+      <div id="canvas-wrap" class="canvas-wrap"></div>
+
+      <!-- 顶部标题 -->
+      <header class="topbar">
+        <h1 class="title">
+          <span class="title-emoji">🍽️</span>
+          <span class="title-text">今 天 吃 什 么</span>
+        </h1>
+        <p class="dedicated">
+          <span class="heart">💕</span> 专 为 琪 琪 老 婆 · 专属定制
+          <span class="heart">💕</span>
+        </p>
+      </header>
+
+      <!-- 时段切换 -->
+      <nav class="meal-tabs">
+        <button class="tab active" data-meal="breakfast">
+          <span class="tab-emoji">🌅</span>
+          <span class="tab-label">早餐</span>
+        </button>
+        <button class="tab" data-meal="lunch">
+          <span class="tab-emoji">☀️</span>
+          <span class="tab-label">午餐</span>
+        </button>
+        <button class="tab" data-meal="dinner">
+          <span class="tab-emoji">🌙</span>
+          <span class="tab-label">晚餐</span>
+        </button>
+      </nav>
+
+      <!-- 结果浮层 -->
+      <div class="result-overlay" id="result-overlay">
+        <div class="result-card">
+          <button class="btn-close" id="btn-close" aria-label="关闭">✕</button>
+          <div class="result-emoji" id="result-emoji">🍜</div>
+          <div class="result-label">今 天 就 吃</div>
+          <div class="result-name" id="result-name">—</div>
+          <button class="btn-again" id="btn-again">再来一次</button>
+        </div>
+      </div>
+
+      <!-- 底部操作区 -->
+      <footer class="footer">
+        <button class="btn-spin" id="btn-spin">
+          <span class="btn-glow"></span>
+          <span class="btn-text">开 始 抽 取</span>
+        </button>
+        <p class="hint">点击按钮，让转盘为你做决定</p>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

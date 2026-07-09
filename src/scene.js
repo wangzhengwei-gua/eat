@@ -1,17 +1,19 @@
 import * as THREE from 'three'
+import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
 import { CARD_PALETTES } from './data.js'
 
 /**
  * 3D 食物轮盘场景
  * - 食物卡片排成圆环，绕 Y 轴旋转
  * - 抽取时高速旋转 + 缓动减速，停在随机卡片上
- * - 配合粒子、网格地面、多光源营造氛围
+ * - 卡片内容（emoji + 文字）用 CSS2DRenderer 叠加，清晰锐利
  */
 export class WheelScene {
   constructor(container, onSelect) {
     this.container = container
     this.onSelect = onSelect
     this.cards = []
+    this.cssLabels = []
     this.foods = []
     this.group = new THREE.Group()
     this.spinning = false
@@ -38,7 +40,7 @@ export class WheelScene {
     this.camera.position.set(0, 3.2, 13)
     this.camera.lookAt(0, 0.3, 0)
 
-    // 渲染器
+    // WebGL 渲染器
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
@@ -47,7 +49,21 @@ export class WheelScene {
     this.renderer.setSize(w, h)
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.renderer.setClearColor(0x000000, 0)
+    this.renderer.domElement.style.position = 'absolute'
+    this.renderer.domElement.style.top = '0'
+    this.renderer.domElement.style.left = '0'
     this.container.appendChild(this.renderer.domElement)
+
+    // CSS2D 渲染器 — 叠加清晰的 HTML emoji/文字标签
+    this.css2dRenderer = new CSS2DRenderer()
+    this.css2dRenderer.setSize(w, h)
+    this.css2dRenderer.domElement.style.position = 'absolute'
+    this.css2dRenderer.domElement.style.top = '0'
+    this.css2dRenderer.domElement.style.left = '0'
+    this.css2dRenderer.domElement.style.width = '100%'
+    this.css2dRenderer.domElement.style.height = '100%'
+    this.css2dRenderer.domElement.style.pointerEvents = 'none'
+    this.container.appendChild(this.css2dRenderer.domElement)
 
     // 光照
     this.scene.add(new THREE.AmbientLight(0x8866ff, 0.55))
@@ -77,7 +93,6 @@ export class WheelScene {
     grid.material.opacity = 0.35
     this.scene.add(grid)
 
-    // 地面圆盘（增加一点反射感）
     const geo = new THREE.CircleGeometry(8, 64)
     const mat = new THREE.MeshStandardMaterial({
       color: 0x1a0533,
@@ -130,7 +145,6 @@ export class WheelScene {
   }
 
   _createPointer() {
-    // 正前方的发光箭头标记
     const geo = new THREE.ConeGeometry(0.28, 0.7, 4)
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffb800,
@@ -145,9 +159,9 @@ export class WheelScene {
     this.scene.add(this.pointer)
   }
 
-  /** 用 Canvas 绘制食物卡片纹理 */
-  _makeCardTexture(food, palette) {
-    const S = 1024
+  /** 只画纯色渐变背景（不画 emoji/文字，由 CSS2D 处理） */
+  _makeCardTexture(palette) {
+    const S = 512
     const canvas = document.createElement('canvas')
     canvas.width = S
     canvas.height = S
@@ -163,8 +177,8 @@ export class WheelScene {
 
     // 内描边发光
     ctx.strokeStyle = 'rgba(255,255,255,0.55)'
-    ctx.lineWidth = 16
-    this._roundRect(ctx, 32, 32, S - 64, S - 64, 72)
+    ctx.lineWidth = 8
+    this._roundRect(ctx, 16, 16, S - 32, S - 32, 36)
     ctx.stroke()
 
     // 顶部高光
@@ -172,28 +186,8 @@ export class WheelScene {
     gloss.addColorStop(0, 'rgba(255,255,255,0.35)')
     gloss.addColorStop(1, 'rgba(255,255,255,0)')
     ctx.fillStyle = gloss
-    this._roundRect(ctx, 32, 32, S - 64, S * 0.5, 72)
+    this._roundRect(ctx, 16, 16, S - 32, S * 0.5, 36)
     ctx.fill()
-
-    // emoji
-    ctx.font = '460px serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.shadowColor = 'rgba(0,0,0,0.4)'
-    ctx.shadowBlur = 24
-    ctx.shadowOffsetY = 8
-    ctx.fillText(food.emoji, S / 2, S / 2 - 100)
-
-    // 食物名称
-    ctx.shadowBlur = 0
-    ctx.shadowOffsetY = 0
-    ctx.font = '700 112px "PingFang SC","Microsoft YaHei",sans-serif'
-    ctx.fillStyle = '#ffffff'
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)'
-    ctx.lineWidth = 12
-    const name = this._fitText(ctx, food.name, S - 160)
-    ctx.strokeText(name, S / 2, S - 190)
-    ctx.fillText(name, S / 2, S - 190)
 
     const tex = new THREE.CanvasTexture(canvas)
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy()
@@ -211,15 +205,7 @@ export class WheelScene {
     ctx.closePath()
   }
 
-  _fitText(ctx, text, maxWidth) {
-    let t = text
-    while (ctx.measureText(t).width > maxWidth && t.length > 1) {
-      t = t.slice(0, -1)
-    }
-    return t === text ? t : t.slice(0, -1) + '…'
-  }
-
-  /** 根据当前时段重建卡片圆环 */
+  /** 根据当前时段重建卡片圆环 + CSS2D 标签 */
   setFoods(foods) {
     // 清理旧卡片
     this.cards.forEach((c) => {
@@ -229,14 +215,26 @@ export class WheelScene {
       c.geometry.dispose()
     })
     this.cards = []
-    this.foods = foods
 
+    // 清理旧 CSS2D 标签
+    this.cssLabels.forEach((l) => {
+      this.group.remove(l)
+      if (l.element.parentNode) l.element.parentNode.removeChild(l.element)
+    })
+    this.cssLabels = []
+
+    this.foods = foods
     const radius = 5.5
     const n = foods.length
+
     foods.forEach((food, i) => {
       const angle = (i / n) * Math.PI * 2
       const palette = CARD_PALETTES[i % CARD_PALETTES.length]
-      const tex = this._makeCardTexture(food, palette)
+      const x = Math.sin(angle) * radius
+      const z = Math.cos(angle) * radius
+
+      // ---- 3D 背景卡片（纯色，无文字） ----
+      const tex = this._makeCardTexture(palette)
       const mat = new THREE.MeshStandardMaterial({
         map: tex,
         emissive: new THREE.Color(palette.glow),
@@ -248,16 +246,24 @@ export class WheelScene {
       })
       const geo = new THREE.PlaneGeometry(2.1, 2.1)
       const card = new THREE.Mesh(geo, mat)
-      card.position.set(
-        Math.sin(angle) * radius,
-        0,
-        Math.cos(angle) * radius
-      )
+      card.position.set(x, 0, z)
       card.rotation.y = angle
       this.group.add(card)
       this.cards.push(card)
+
+      // ---- CSS2D 标签（清晰的 emoji + 文字） ----
+      const div = document.createElement('div')
+      div.className = 'food-label'
+      div.innerHTML = `
+        <div class="food-emoji">${food.emoji}</div>
+        <div class="food-name">${food.name}</div>
+      `
+      const css2d = new CSS2DObject(div)
+      // 标签位置与卡片中心对齐，略微抬升
+      css2d.position.set(x, 0.05, z)
+      this.group.add(css2d)
+      this.cssLabels.push(css2d)
     })
-    // 让第 0 个卡片初始正对相机
     this.group.rotation.y = 0
   }
 
@@ -268,17 +274,14 @@ export class WheelScene {
     const n = this.cards.length
     this.targetIndex = Math.floor(Math.random() * n)
 
-    // 目标卡片在圆环上的角度（自身 angle 越大，group 需要负向旋转把它转到正前方）
     const targetSelfAngle = (this.targetIndex / n) * Math.PI * 2
-    // 让目标落在正前方(相机 +Z 方向)：group.rotation.y = -targetSelfAngle (mod 2π)
-    const fullSpins = 5 + Math.floor(Math.random() * 3) // 多转 5~7 圈
+    const fullSpins = 5 + Math.floor(Math.random() * 3)
     const normalized = THREE.MathUtils.euclideanModulo(
       -targetSelfAngle,
       Math.PI * 2
     )
 
     this.startAngle = this.group.rotation.y
-    // 从当前角继续往前转到一个等价于 normalized 的角度
     const currentMod = THREE.MathUtils.euclideanModulo(
       this.startAngle,
       Math.PI * 2
@@ -314,21 +317,19 @@ export class WheelScene {
         this.onSelect?.(food, this.targetIndex)
       }
     } else {
-      // 闲置时缓慢自转，呼吸感
       this.group.rotation.y += 0.0025
     }
 
-    // 粒子缓慢漂浮
     if (this.particles) {
       this.particles.rotation.y += 0.0008
     }
-    // 相机微浮动
     const ct = now * 0.0005
     this.camera.position.x = Math.sin(ct) * 0.4
     this.camera.position.y = 3.2 + Math.sin(ct * 1.3) * 0.2
     this.camera.lookAt(0, 0.3, 0)
 
     this.renderer.render(this.scene, this.camera)
+    this.css2dRenderer.render(this.scene, this.camera)
   }
 
   _bindResize() {
@@ -340,6 +341,7 @@ export class WheelScene {
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
     this.renderer.setSize(w, h)
+    this.css2dRenderer.setSize(w, h)
   }
 
   dispose() {
@@ -349,7 +351,11 @@ export class WheelScene {
       c.material.dispose()
       c.geometry.dispose()
     })
+    this.cssLabels.forEach((l) => {
+      if (l.element.parentNode) l.element.parentNode.removeChild(l.element)
+    })
     this.renderer.dispose()
+    this.css2dRenderer.dispose()
     this.container.innerHTML = ''
   }
 }

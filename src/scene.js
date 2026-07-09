@@ -147,7 +147,7 @@ export class WheelScene {
 
   /** 用 Canvas 绘制食物卡片纹理 */
   _makeCardTexture(food, palette) {
-    const S = 512
+    const S = 1024
     const canvas = document.createElement('canvas')
     canvas.width = S
     canvas.height = S
@@ -163,8 +163,8 @@ export class WheelScene {
 
     // 内描边发光
     ctx.strokeStyle = 'rgba(255,255,255,0.55)'
-    ctx.lineWidth = 8
-    this._roundRect(ctx, 16, 16, S - 32, S - 32, 36)
+    ctx.lineWidth = 16
+    this._roundRect(ctx, 32, 32, S - 64, S - 64, 72)
     ctx.stroke()
 
     // 顶部高光
@@ -172,31 +172,31 @@ export class WheelScene {
     gloss.addColorStop(0, 'rgba(255,255,255,0.35)')
     gloss.addColorStop(1, 'rgba(255,255,255,0)')
     ctx.fillStyle = gloss
-    this._roundRect(ctx, 16, 16, S - 32, S * 0.5, 36)
+    this._roundRect(ctx, 32, 32, S - 64, S * 0.5, 72)
     ctx.fill()
 
     // emoji
-    ctx.font = '230px serif'
+    ctx.font = '460px serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.shadowColor = 'rgba(0,0,0,0.4)'
     ctx.shadowBlur = 24
     ctx.shadowOffsetY = 8
-    ctx.fillText(food.emoji, S / 2, S / 2 - 50)
+    ctx.fillText(food.emoji, S / 2, S / 2 - 100)
 
     // 食物名称
     ctx.shadowBlur = 0
     ctx.shadowOffsetY = 0
-    ctx.font = '700 56px "PingFang SC","Microsoft YaHei",sans-serif'
+    ctx.font = '700 112px "PingFang SC","Microsoft YaHei",sans-serif'
     ctx.fillStyle = '#ffffff'
     ctx.strokeStyle = 'rgba(0,0,0,0.35)'
-    ctx.lineWidth = 6
-    const name = this._fitText(ctx, food.name, S - 80)
-    ctx.strokeText(name, S / 2, S - 95)
-    ctx.fillText(name, S / 2, S - 95)
+    ctx.lineWidth = 12
+    const name = this._fitText(ctx, food.name, S - 160)
+    ctx.strokeText(name, S / 2, S - 190)
+    ctx.fillText(name, S / 2, S - 190)
 
     const tex = new THREE.CanvasTexture(canvas)
-    tex.anisotropy = 8
+    tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy()
     tex.needsUpdate = true
     return tex
   }
